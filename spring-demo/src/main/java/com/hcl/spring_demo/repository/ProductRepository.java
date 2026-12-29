@@ -3,10 +3,15 @@ package com.hcl.spring_demo.repository;
 import com.hcl.spring_demo.model.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface ProductRepository
+import java.util.List;
 
-    extends JpaRepository<Product, Integer> {
+public interface ProductRepository extends JpaRepository<Product, Integer> {
 
-    }
+    List<Product> findByName(String name);
 
+    List<Product> findByPrice(Double price);
 
+    List<Product> findByNameAndPrice(String name, Double price);
+
+    List<Product> findByNameContainingIgnoreCase(String name);
+}

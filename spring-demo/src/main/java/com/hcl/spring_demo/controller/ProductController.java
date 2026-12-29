@@ -1,10 +1,14 @@
 package com.hcl.spring_demo.controller;
 
+import com.hcl.spring_demo.exception.ProductNotFoundException;
 import com.hcl.spring_demo.model.Product;
 import com.hcl.spring_demo.model.ProductPatchRequest;
 import com.hcl.spring_demo.repository.ProductRepository;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -45,7 +49,7 @@ public class ProductController {
     @GetMapping("/{id}")
     public Product getProductById(
             @Positive(message = "id must be positive") @PathVariable Integer id) {
-        return productRepository.findById(id).orElse(null);
+        return findProduct(id);
     }
 
     @PutMapping("/{id}")
@@ -58,11 +62,7 @@ public class ProductController {
             return ResponseEntity.badRequest().body(errors);
         }
 
-        Product existingProduct = productRepository.findById(id).orElse(null);
-        if (existingProduct == null) {
-            return ResponseEntity.notFound().build();
-        }
-
+        Product existingProduct = findProduct(id);
         existingProduct.setName(product.getName());
         existingProduct.setQty(product.getQty());
         existingProduct.setPrice(product.getPrice());
@@ -79,11 +79,7 @@ public class ProductController {
             return ResponseEntity.badRequest().body(errors);
         }
 
-        Product existingProduct = productRepository.findById(id).orElse(null);
-        if (existingProduct == null) {
-            return ResponseEntity.notFound().build();
-        }
-
+        Product existingProduct = findProduct(id);
         if (patch.getName() != null) {
             existingProduct.setName(patch.getName());
         }
@@ -99,13 +95,40 @@ public class ProductController {
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteProductById(
             @Positive(message = "id must be positive") @PathVariable Integer id) {
-        Product existingProduct = productRepository.findById(id).orElse(null);
-        if (existingProduct == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("product not found");
-        }
-
+        Product existingProduct = findProduct(id);
         productRepository.delete(existingProduct);
         return ResponseEntity.ok("product deleted");
+    }
+
+    @GetMapping("/search")
+    public List<Product> searchProductByName(@RequestParam String name) {
+        return productRepository.findByName(name);
+    }
+
+    @GetMapping("/search/contains")
+    public List<Product> findAllByNameContainingIgnoreCase(@RequestParam String name) {
+        return productRepository.findByNameContainingIgnoreCase(name);
+    }
+
+    @GetMapping("/search/filter")
+    public List<Product> searchByNameAndPrice(
+            @RequestParam String name,
+            @RequestParam Double price) {
+        return productRepository.findByNameAndPrice(name, price);
+    }
+
+    @GetMapping("/pagination")
+    public Page<Product> getProducts(
+            @Min(value = 0, message = "page must not be negative")
+            @RequestParam(defaultValue = "0") int page,
+            @Min(value = 1, message = "size must be at least 1")
+            @RequestParam(defaultValue = "3") int size) {
+        return productRepository.findAll(PageRequest.of(page, size));
+    }
+
+    private Product findProduct(Integer id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found with id " + id));
     }
 
     private Map<String, String> validationErrors(BindingResult result) {
